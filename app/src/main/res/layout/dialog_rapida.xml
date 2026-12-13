@@ -9,7 +9,7 @@
         android:layout_height="wrap_content"
         android:text="Alarma rápida"
         android:textColor="#FFF2F4F8"
-        android:textSize="23sp" />
+        android:textSize="22sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="h"
-            android:textColor="#FFB2B9C8"
+            android:textColor="#FFB5C2D3"
             android:textSize="20sp" />
 
         <com.valentin.despertador.ui.widget.WheelView
@@ -40,7 +40,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="min"
-            android:textColor="#FFB2B9C8"
+            android:textColor="#FFB5C2D3"
             android:textSize="20sp" />
     </LinearLayout>
 
@@ -55,7 +55,6 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:letterSpacing="0.06"
             android:text="Cancelar"
             android:textSize="16sp" />
 
@@ -69,7 +68,6 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:letterSpacing="0.06"
             android:text="Aceptar"
             android:textSize="17sp" />
     </LinearLayout>

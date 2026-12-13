@@ -136,7 +136,7 @@ public class AlarmService extends Service implements SensorEventListener {
         wakeLock.acquire(12 * 3_600_000L);
 
         sound = new AlarmSound(this);
-        sound.start(a.music != null ? a.music : settings.music, settings.musicVolume, a.message,
+        sound.start(a.music != null ? a.music : settings.music, settings.musicVolume, a.spoken(),
                 a.voices != null ? a.voices : settings.voices, settings.voiceVolume, settings.voiceIntervalSec);
 
         if (a.shakeToSnooze && canSnooze(a)) {
@@ -243,11 +243,11 @@ public class AlarmService extends Service implements SensorEventListener {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent ring = PendingIntent.getActivity(this, 1, ringIntent(a != null ? a.id : -1), flags);
         PendingIntent stop = PendingIntent.getService(this, 3, intent(this, ACTION_STOP, -1), flags);
-        String title = a != null && !a.name.trim().isEmpty() ? a.name : "Alarma";
+        String title = a != null && !a.spoken().isEmpty() ? a.spoken() : "Alarma";
         String text = null;
         if (a != null) {
             text = Format.time(a.hour, a.minute);
-            if (!a.message.trim().isEmpty()) text += " · " + a.message;
+            if (!a.name.trim().isEmpty() && !a.name.trim().equals(title)) text += " · " + a.name.trim();
         }
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif)

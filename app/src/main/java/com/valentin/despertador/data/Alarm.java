@@ -97,6 +97,11 @@ public class Alarm {
         return a;
     }
 
+    /** Lo que dice la voz: el mensaje o, si está vacío, el título. Sin ninguno de los dos, solo suena la música. */
+    public String spoken() {
+        return message.trim().isEmpty() ? name.trim() : message.trim();
+    }
+
     static List<String> strings(JSONArray arr) throws JSONException {
         List<String> list = new ArrayList<>();
         if (arr != null) for (int i = 0; i < arr.length(); i++) list.add(arr.getString(i));

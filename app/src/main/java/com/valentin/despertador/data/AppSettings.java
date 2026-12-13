@@ -20,7 +20,7 @@ public class AppSettings {
     public List<String> voices = new ArrayList<>();
     public float musicVolume = 1f;
     public float voiceVolume = 1f;
-    public String theme = "cian";
+    public String theme = "amanecer";
 
     public AppSettings copy() {
         try {
@@ -40,7 +40,8 @@ public class AppSettings {
                 .put("voices", new JSONArray(voices))
                 .put("musicVolume", (double) musicVolume)
                 .put("voiceVolume", (double) voiceVolume)
-                .put("theme", theme);
+                .put("theme", theme)
+                .put("version", 2);
     }
 
     public static AppSettings fromJson(JSONObject o) throws JSONException {
@@ -54,7 +55,8 @@ public class AppSettings {
         if (v != null) s.voices = Alarm.strings(v);
         s.musicVolume = (float) o.optDouble("musicVolume", 1.0);
         s.voiceVolume = (float) o.optDouble("voiceVolume", 1.0);
-        s.theme = o.optString("theme", s.theme);
+        // Antes del diseño Amanecer (versión 2) se guardaba otro: se estrena el nuevo una vez
+        if (o.optInt("version", 1) >= 2) s.theme = o.optString("theme", s.theme);
         return s;
     }
 }

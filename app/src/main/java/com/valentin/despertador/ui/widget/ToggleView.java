@@ -7,11 +7,14 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import androidx.core.graphics.ColorUtils;
 
 import com.valentin.despertador.ui.Palette;
 import com.valentin.despertador.ui.Ui;
 
-/** Interruptor con la bola grande que sobresale del carril, como en la app original. */
+/** Interruptor: carril de color con la bola dentro. */
 public class ToggleView extends View {
     public interface OnChange {
         void changed(boolean checked);
@@ -19,7 +22,7 @@ public class ToggleView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final int accent = Palette.current().accent;
+    private final Palette palette = Palette.current();
     private boolean checked;
     /** 0 = apagado, 1 = encendido (para la animación) */
     private float position;
@@ -56,21 +59,28 @@ public class ToggleView extends View {
     }
 
     @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName("android.widget.Switch");
+        info.setCheckable(true);
+        info.setChecked(checked);
+    }
+
+    @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(Ui.dp(getContext(), 48), Ui.dp(getContext(), 32));
+        // Más alto que el dibujo para que sea fácil de acertar
+        setMeasuredDimension(Ui.dp(getContext(), 52), Ui.dp(getContext(), 48));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         Context c = getContext();
         float cy = getHeight() / 2f;
-        float trackH = Ui.dp(c, 18);
-        rect.set(Ui.dp(c, 5), cy - trackH / 2, Ui.dp(c, 43), cy + trackH / 2);
-        paint.setColor(checked ? (accent & 0x00FFFFFF) | 0x8C000000 : 0xFF7A8090);
-        canvas.drawRoundRect(rect, trackH / 2, trackH / 2, paint);
-        float r = Ui.dp(c, 13);
-        float x = r + position * Ui.dp(c, 22);
-        paint.setColor(checked ? accent : 0xFFB4B8C4);
-        canvas.drawCircle(x, cy, r, paint);
+        float r = Ui.dp(c, 15);
+        rect.set(0, cy - r, getWidth(), cy + r);
+        paint.setColor(ColorUtils.blendARGB(palette.card, palette.accent, position));
+        canvas.drawRoundRect(rect, r, r, paint);
+        paint.setColor(ColorUtils.blendARGB(Palette.TEXT_FAINT, palette.onAccent(), position));
+        canvas.drawCircle(r + position * (getWidth() - 2 * r), cy, r - Ui.dp(c, 4), paint);
     }
 }

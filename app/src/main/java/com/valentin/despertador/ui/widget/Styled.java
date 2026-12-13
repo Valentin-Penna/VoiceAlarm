@@ -3,7 +3,6 @@ package com.valentin.despertador.ui.widget;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.Gravity;
-import android.widget.LinearLayout;
 
 import androidx.appcompat.widget.AppCompatTextView;
 
@@ -15,15 +14,6 @@ public final class Styled {
     private Styled() {
     }
 
-    /** Tarjeta redondeada con borde. */
-    public static class Card extends LinearLayout {
-        public Card(Context context, AttributeSet attrs) {
-            super(context, attrs);
-            Palette p = Palette.current();
-            setBackground(Ui.rounded(context, p.card, 28, p.border));
-        }
-    }
-
     /** Botón principal: píldora del color del diseño. */
     public static class AccentButton extends AppCompatTextView {
         public AccentButton(Context context, AttributeSet attrs) {
@@ -32,19 +22,21 @@ public final class Styled {
             setBackground(Ui.pill(context, p.accent, 0));
             setTextColor(p.onAccent());
             setGravity(Gravity.CENTER);
+            setTypeface(Ui.MEDIUM);
             setClickable(true);
             setFocusable(true);
         }
     }
 
-    /** Botón secundario: píldora oscura con borde. */
+    /** Botón secundario: píldora oscura. */
     public static class GhostButton extends AppCompatTextView {
         public GhostButton(Context context, AttributeSet attrs) {
             super(context, attrs);
             Palette p = Palette.current();
-            setBackground(Ui.pill(context, p.card, p.border));
+            setBackground(Ui.pill(context, p.card, 0));
             setTextColor(Palette.TEXT_MAIN);
             setGravity(Gravity.CENTER);
+            setTypeface(Ui.MEDIUM);
             setClickable(true);
             setFocusable(true);
         }

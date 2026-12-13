@@ -81,9 +81,9 @@ public final class VoiceCache {
             Set<String[]> needed = new LinkedHashSet<>();
             Set<String> seen = new HashSet<>();
             for (Alarm a : AlarmStore.alarms()) {
-                if (a.message.trim().isEmpty()) continue;
+                if (a.spoken().isEmpty()) continue;
                 for (String id : ids(a.voices != null ? a.voices : settings.voices)) {
-                    if (seen.add(id + "|" + a.message.trim())) needed.add(new String[]{id, a.message.trim()});
+                    if (seen.add(id + "|" + a.spoken())) needed.add(new String[]{id, a.spoken()});
                 }
             }
             // La frase de prueba, con todas las voces (para probar sin guardar antes)

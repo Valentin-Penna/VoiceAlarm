@@ -8,17 +8,25 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.valentin.despertador.alarm.Scheduler;
 import com.valentin.despertador.audio.Voices;
+import com.valentin.despertador.audio.VoicePreview;
 import com.valentin.despertador.data.Alarm;
 import com.valentin.despertador.data.AlarmStore;
 import com.valentin.despertador.data.AppSettings;
@@ -28,6 +36,7 @@ import com.valentin.despertador.ui.EditActivity;
 import com.valentin.despertador.ui.Format;
 import com.valentin.despertador.ui.SettingsActivity;
 import com.valentin.despertador.ui.Ui;
+import com.valentin.despertador.ui.widget.SkyView;
 import com.valentin.despertador.ui.widget.ToggleView;
 import com.valentin.despertador.ui.widget.WheelView;
 
@@ -37,7 +46,17 @@ import java.util.List;
 public class MainActivity extends BaseActivity {
     private LinearLayout list;
     private TextView empty;
+    private SkyView sky;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::render;
+    /** Lo que falta para la próxima alarma se actualiza mientras se ve la pantalla. */
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            renderNext();
+            handler.postDelayed(this, 10_000);
+        }
+    };
 
     private final ActivityResultLauncher<String> askNotifications =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -47,12 +66,26 @@ public class MainActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        Ui.padForSystemBars(findViewById(R.id.raiz));
+        // El cielo llega hasta arriba del todo; el resto deja sitio a las barras del sistema
+        View root = findViewById(R.id.raiz), header = findViewById(R.id.cabecera);
+        View summary = findViewById(R.id.resumen), settings = findViewById(R.id.ajustes);
+        root.setBackgroundColor(palette.hillFront);
+        int headerHeight = Math.min(Ui.dp(this, 300), Math.round(getResources().getDisplayMetrics().heightPixels * 0.36f));
+        int summaryTop = summary.getPaddingTop();
+        int settingsTop = ((ViewGroup.MarginLayoutParams) settings.getLayoutParams()).topMargin;
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            root.setPadding(bars.left, 0, bars.right, bars.bottom);
+            header.getLayoutParams().height = headerHeight + bars.top;
+            summary.setPadding(summary.getPaddingLeft(), summaryTop + bars.top, summary.getPaddingRight(), 0);
+            ((ViewGroup.MarginLayoutParams) settings.getLayoutParams()).topMargin = settingsTop + bars.top;
+            header.requestLayout();
+            return WindowInsetsCompat.CONSUMED;
+        });
+        sky = findViewById(R.id.cielo);
         list = findViewById(R.id.lista);
         empty = findViewById(R.id.vacia);
 
-        View settings = findViewById(R.id.ajustes);
-        settings.setBackground(Ui.pill(this, palette.card, 0));
         settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.anadir).setOnClickListener(v -> {
             // Las alarmas nuevas empiezan sonando todos los días
@@ -73,6 +106,18 @@ public class MainActivity extends BaseActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        handler.post(tick);
+    }
+
+    @Override
+    protected void onStop() {
+        handler.removeCallbacks(tick);
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
         AlarmStore.changed.remove(refresh);
         super.onDestroy();
@@ -85,13 +130,41 @@ public class MainActivity extends BaseActivity {
         if (nm.canUseFullScreenIntent()) return;
         Dialogs.confirm(this, "Permiso necesario",
                 "Para que la alarma aparezca en pantalla aunque el móvil esté bloqueado, "
-                        + "activa las notificaciones a pantalla completa para Despertador.",
+                        + "activa las notificaciones a pantalla completa para VoiceAlarm.",
                 "Activar",
                 () -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                         Uri.parse("package:" + getPackageName()))));
     }
 
+    /** Arriba: cuánto falta para la próxima alarma y cuál es. */
+    private void renderNext() {
+        TextView label = findViewById(R.id.suena), left = findViewById(R.id.falta), which = findViewById(R.id.cual);
+        Alarm next = null;
+        long at = Long.MAX_VALUE;
+        for (Alarm a : AlarmStore.alarms()) {
+            Long trigger = Scheduler.nextTrigger(a);
+            if (trigger != null && trigger < at) {
+                at = trigger;
+                next = a;
+            }
+        }
+        label.setVisibility(next == null ? View.GONE : View.VISIBLE);
+        which.setVisibility(next == null ? View.GONE : View.VISIBLE);
+        left.setTextSize(next == null ? 30 : 44);
+        if (next == null) {
+            left.setText("Ninguna alarma encendida");
+            sky.setDawn(0);
+            return;
+        }
+        label.setText("Tu próxima alarma suena en:");
+        left.setText(Format.until(at));
+        which.setText("A las " + Format.timeOf(at) + (next.spoken().isEmpty() ? "" : ": " + next.spoken()));
+        // El sol empieza a asomar 12 horas antes
+        sky.setDawn(1 - (at - System.currentTimeMillis()) / (12 * 3_600_000f));
+    }
+
     private void render() {
+        renderNext();
         list.removeAllViews();
         List<Alarm> alarms = AlarmStore.alarms();
         empty.setVisibility(alarms.isEmpty() ? View.VISIBLE : View.GONE);
@@ -99,24 +172,30 @@ public class MainActivity extends BaseActivity {
         for (Alarm a : alarms) {
             View card = inflater.inflate(R.layout.item_alarma, list, false);
             ((TextView) card.findViewById(R.id.hora)).setText(Format.time(a.hour, a.minute));
-            ((TextView) card.findViewById(R.id.nombre)).setText(a.name);
+            String alarmName = a.name.trim();
+            ((TextView) card.findViewById(R.id.nombre)).setText(alarmName);
             ((TextView) card.findViewById(R.id.dias)).setText(Format.days(a.days));
+            TextView says = card.findViewById(R.id.dice);
+            says.setText(a.spoken());
+            // Sin mensaje, la voz dice el título (si hay): no hace falta repetirlo debajo
+            says.setVisibility(alarmName.equals(a.spoken()) ? View.GONE : View.VISIBLE);
+            for (int id : new int[]{R.id.hora, R.id.nombre, R.id.textos}) card.findViewById(id).setAlpha(a.enabled ? 1f : 0.6f);
             TextView quick = card.findViewById(R.id.rapida);
             if (a.enabled && a.quickAt != null && a.quickAt > System.currentTimeMillis()) {
-                quick.setText("Alarma rápida: " + Format.timeOf(a.quickAt));
+                quick.setText("Solo esta vez, a las " + Format.timeOf(a.quickAt));
                 quick.setVisibility(View.VISIBLE);
             }
             ToggleView toggle = card.findViewById(R.id.interruptor);
             toggle.setChecked(a.enabled);
+            toggle.setContentDescription("Alarma de las " + Format.time(a.hour, a.minute));
             toggle.setOnChange(on -> {
                 Alarm updated = on ? a.copy() : a.withoutOverrides();
                 updated.enabled = on;
                 Scheduler.saveAndSchedule(this, updated);
+                Ui.announce(this, updated);
             });
             card.setOnClickListener(v -> openPanel(a));
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) card.getLayoutParams();
-            lp.bottomMargin = Ui.dp(this, 15);
-            list.addView(card, lp);
+            list.addView(card);
         }
     }
 
@@ -133,9 +212,21 @@ public class MainActivity extends BaseActivity {
         ((TextView) view.findViewById(R.id.nombre)).setText(alarm.name);
         ((TextView) view.findViewById(R.id.dias)).setText(Format.days(alarm.days));
 
+        ((TextView) view.findViewById(R.id.dice)).setText(alarm.spoken());
+        if (alarm.spoken().isEmpty()) view.findViewById(R.id.fila_dice).setVisibility(View.GONE);
+        ImageView listen = view.findViewById(R.id.escuchar);
+        listen.setBackground(Ui.pill(this, palette.accent, 0));
+        listen.setImageTintList(Ui.tint(palette.onAccent()));
+        VoicePreview[] preview = new VoicePreview[1];
+        preview[0] = new VoicePreview(this, () -> listen.setImageResource(
+                preview[0].isPlaying("mensaje") ? R.drawable.ic_pause : R.drawable.ic_voz));
+        listen.setOnClickListener(v -> preview[0].toggle("mensaje",
+                alarm.voices != null ? alarm.voices : settings.voices, alarm.spoken()));
+        dialog.setOnDismissListener(d -> preview[0].release());
+
         View quick = view.findViewById(R.id.rapida);
-        quick.setBackground(Ui.pill(this, palette.card, palette.border));
-        ((TextView) view.findViewById(R.id.rapida_texto)).setText("+" + Format.duration(settings.quickMinutes));
+        quick.setBackground(Ui.pill(this, palette.border, 0));
+        ((TextView) view.findViewById(R.id.rapida_texto)).setText("Sonar en " + Format.duration(settings.quickMinutes));
 
         ToggleView toggle = view.findViewById(R.id.interruptor);
         toggle.setChecked(alarm.enabled);
@@ -143,8 +234,8 @@ public class MainActivity extends BaseActivity {
 
         WheelView hours = view.findViewById(R.id.horas);
         WheelView minutes = view.findViewById(R.id.minutos);
-        hours.setStyle(56, 44, 18);
-        minutes.setStyle(56, 44, 18);
+        hours.setStyle(60, 48, 22);
+        minutes.setStyle(60, 48, 22);
         hours.setRange(24, true);
         minutes.setRange(60, true);
         hours.setValue(alarm.hour);
@@ -163,7 +254,9 @@ public class MainActivity extends BaseActivity {
             EditActivity.open(this, pending(alarm, time, enabled[0]), false);
         });
         view.findViewById(R.id.listo).setOnClickListener(v -> {
-            Scheduler.saveAndSchedule(this, pending(alarm, time, enabled[0]));
+            Alarm updated = pending(alarm, time, enabled[0]);
+            Scheduler.saveAndSchedule(this, updated);
+            Ui.announce(this, updated);
             dialog.dismiss();
         });
         quick.setOnClickListener(v -> {

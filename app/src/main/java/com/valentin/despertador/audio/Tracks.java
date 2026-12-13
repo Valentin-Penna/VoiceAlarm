@@ -16,18 +16,24 @@ import java.util.Set;
 
 /**
  * Músicas de la alarma:
- * - Arriba, música clásica tranquila de despertar (grabaciones de dominio público o CC0 de Wikimedia Commons).
+ * - Arriba, canciones alegres y suaves.
+ * - Música clásica tranquila (grabaciones de dominio público o CC0 de Wikimedia Commons).
  * - Debajo, los despertadores (tonos de alarma) del propio móvil.
  */
 public final class Tracks {
+    public static final int ALEGRE = 0, CLASICA = 1, MEDITACION = 2, MOVIL = 3;
+
     /** Un sonido que se puede elegir. */
     public static final class Track {
         public final String id;
         public final String title;
+        /** Pestaña en la que sale: ALEGRE, CLASICA, MEDITACION o MOVIL */
+        public final int group;
 
-        Track(String id, String title) {
+        Track(String id, String title, int group) {
             this.id = id;
             this.title = title;
+            this.group = group;
         }
     }
 
@@ -39,14 +45,29 @@ public final class Tracks {
     /** Canciones incluidas. El id es "raw:<nombre del archivo>" (no cambia entre versiones). */
     public static final List<Track> SONGS = Collections.unmodifiableList(new ArrayList<Track>() {{
         // La referencia a R.raw evita que el APK final quite el archivo al optimizar
-        add(song("La mañana (Grieg)", "grieg_la_manana", R.raw.grieg_la_manana));
-        add(song("Aire en sol (Bach)", "bach_aire", R.raw.bach_aire));
-        add(song("Clair de lune (Debussy)", "debussy_clair_de_lune", R.raw.debussy_clair_de_lune));
-        add(song("El Danubio azul (Strauss)", "strauss_danubio_azul", R.raw.strauss_danubio_azul));
-        add(song("Gymnopédie nº 1 (Satie)", "satie_gymnopedie", R.raw.satie_gymnopedie));
-        add(song("Nocturno op. 9 nº 2 (Chopin)", "chopin_nocturno", R.raw.chopin_nocturno));
-        add(song("Pequeña serenata nocturna (Mozart)", "mozart_serenata", R.raw.mozart_serenata));
-        add(song("Vals del Lago de los cisnes (Chaikovski)", "chaikovski_lago_cisnes", R.raw.chaikovski_lago_cisnes));
+        // Alegres y suaves: Kevin MacLeod (CC BY 4.0) y Wikimedia Commons (CC0 o dominio público)
+        add(wake("Morning", "morning", R.raw.morning));
+        add(wake("Carefree", "carefree", R.raw.carefree));
+        add(wake("Life of Riley", "life_of_riley", R.raw.life_of_riley));
+        add(wake("Fretless", "fretless", R.raw.fretless));
+        add(wake("Easy Lemon", "easy_lemon", R.raw.easy_lemon));
+        add(wake("Almost Bliss", "almost_bliss", R.raw.almost_bliss));
+        add(wake("Inspired", "inspired", R.raw.inspired));
+        add(wake("Fireflies and Stardust", "fireflies_and_stardust", R.raw.fireflies_and_stardust));
+        add(wake("Dreamer", "dreamer", R.raw.dreamer));
+        add(wake("Water Lily", "water_lily", R.raw.water_lily));
+        add(wake("Canon con dos arpas (Pachelbel)", "canon_dos_arpas", R.raw.canon_dos_arpas));
+        add(wake("Romance anónimo", "romance_anonimo", R.raw.romance_anonimo));
+        add(wake("El noi de la mare", "el_noi_de_la_mare", R.raw.el_noi_de_la_mare));
+        add(wake("Preludio en do mayor (Bach)", "bach_preludio", R.raw.bach_preludio));
+        add(classic("La mañana (Grieg)", "grieg_la_manana", R.raw.grieg_la_manana));
+        add(classic("Aire en sol (Bach)", "bach_aire", R.raw.bach_aire));
+        add(classic("Clair de lune (Debussy)", "debussy_clair_de_lune", R.raw.debussy_clair_de_lune));
+        add(classic("El Danubio azul (Strauss)", "strauss_danubio_azul", R.raw.strauss_danubio_azul));
+        add(classic("Gymnopédie nº 1 (Satie)", "satie_gymnopedie", R.raw.satie_gymnopedie));
+        add(classic("Nocturno op. 9 nº 2 (Chopin)", "chopin_nocturno", R.raw.chopin_nocturno));
+        add(classic("Pequeña serenata nocturna (Mozart)", "mozart_serenata", R.raw.mozart_serenata));
+        add(classic("Vals del Lago de los cisnes (Chaikovski)", "chaikovski_lago_cisnes", R.raw.chaikovski_lago_cisnes));
         // Música de meditación: FreePD (CC0), Kevin MacLeod (CC BY 3.0) y Joey Bond (CC0)
         add(song("Deep Relaxation", "deep_relaxation", R.raw.deep_relaxation));
         add(song("Elf Meditation", "elf_meditation", R.raw.elf_meditation));
@@ -74,7 +95,15 @@ public final class Tracks {
     }
 
     private static Track song(String title, String file, int res) {
-        return new Track("raw:" + file, title);
+        return new Track("raw:" + file, title, MEDITACION);
+    }
+
+    private static Track wake(String title, String file, int res) {
+        return new Track("raw:" + file, title, ALEGRE);
+    }
+
+    private static Track classic(String title, String file, int res) {
+        return new Track("raw:" + file, title, CLASICA);
     }
 
     /** Despertadores del móvil, en orden alfabético. El id es la dirección (URI) del tono. */
@@ -97,7 +126,7 @@ public final class Tracks {
                     while (cursor.moveToNext()) {
                         String title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX);
                         if (titles.add(title)) {
-                            items.add(new Track(rm.getRingtoneUri(cursor.getPosition()).toString(), title));
+                            items.add(new Track(rm.getRingtoneUri(cursor.getPosition()).toString(), title, MOVIL));
                         }
                     }
                 }

@@ -5,8 +5,10 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.TextView;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.valentin.despertador.R;
 import com.valentin.despertador.audio.AlarmSound;
@@ -16,12 +18,13 @@ import com.valentin.despertador.audio.Voices;
 import com.valentin.despertador.data.AlarmStore;
 import com.valentin.despertador.data.AppSettings;
 import com.valentin.despertador.ui.widget.LineSlider;
+import com.valentin.despertador.ui.widget.Stepper;
 import com.valentin.despertador.ui.widget.WheelView;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Configuración: tiempos, alarma rápida, música y voces de serie, volúmenes y "Probar sonido". */
+/** Configuración: tiempos, alarma rápida, música y voces de serie, volúmenes y "Probar sonido". Se guarda sola al salir. */
 public class SettingsActivity extends BaseActivity {
     private AppSettings saved;
     private int quick;
@@ -30,15 +33,28 @@ public class SettingsActivity extends BaseActivity {
     private float musicVolume;
     private float voiceVolume;
 
-    private EditText duration;
-    private EditText interval;
-    private EditText snooze;
+    private Stepper duration;
+    private Stepper interval;
+    private Stepper snooze;
     private TextView quickText;
     private TextView musicText;
     private TextView voiceText;
     private TextView test;
     private AlarmSound preview;
     private final Runnable refreshTexts = this::refreshTexts;
+    private final ActivityResultLauncher<Intent> pickVoices =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+                voices = result.getData().getStringArrayListExtra(VoiceActivity.EXTRA_VOICES);
+                if (voices == null) voices = new ArrayList<>();
+                refreshTexts();
+            });
+    private final ActivityResultLauncher<Intent> pickMusic =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+                music = result.getData().getStringExtra(MusicActivity.EXTRA_MUSIC);
+                refreshTexts();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,25 +69,20 @@ public class SettingsActivity extends BaseActivity {
         voiceVolume = saved.voiceVolume;
 
         findViewById(R.id.barra).findViewById(R.id.volver).setOnClickListener(v -> finish());
-        findViewById(R.id.disenos).setOnClickListener(v -> {
-            stopPreview();
-            startActivity(new Intent(this, DesignsActivity.class));
-        });
+        ((TextView) findViewById(R.id.barra).findViewById(R.id.titulo)).setText("Configuración");
+        Ui.row(findViewById(R.id.disenos), "Colores", v -> startActivity(new Intent(this, DesignsActivity.class)))
+                .setText(palette.name);
 
-        duration = field(R.id.duracion, saved.durationMin);
-        interval = field(R.id.intervalo, saved.voiceIntervalSec);
-        snooze = field(R.id.posponer, saved.snoozeMin);
+        snooze = findViewById(R.id.posponer);
+        snooze.setUp(saved.snoozeMin, 1, 120, 1, "min");
+        duration = findViewById(R.id.duracion);
+        duration.setUp(saved.durationMin, 1, 180, 5, "min");
+        interval = findViewById(R.id.intervalo);
+        interval.setUp(saved.voiceIntervalSec, 1, 600, 5, "s");
 
-        quickText = findViewById(R.id.rapida);
-        quickText.setBackground(Ui.rounded(this, 0, 18, palette.border));
-        quickText.setOnClickListener(v -> editQuick());
-
-        View musicField = findViewById(R.id.musica);
-        musicText = musicField.findViewById(R.id.texto);
-        musicField.setOnClickListener(v -> pickMusic(musicField));
-        View voiceField = findViewById(R.id.voz);
-        voiceText = voiceField.findViewById(R.id.texto);
-        voiceField.setOnClickListener(v -> pickVoices(voiceField));
+        quickText = Ui.row(findViewById(R.id.rapida), "Alarma rápida", v -> editQuick());
+        musicText = Ui.row(findViewById(R.id.musica), "Música", v -> pickMusic.launch(MusicActivity.intent(this, music, false)));
+        voiceText = Ui.row(findViewById(R.id.voz), "Voz", v -> pickVoices.launch(VoiceActivity.intent(this, voices, false, VoiceCache.PREVIEW)));
 
         LineSlider musicSlider = findViewById(R.id.volumen_musica);
         musicSlider.setValue(musicVolume);
@@ -96,29 +107,31 @@ public class SettingsActivity extends BaseActivity {
             // elegidas cada X segundos, hasta pulsar "Detener" o salir
             preview = new AlarmSound(this);
             preview.start(music, musicVolume, VoiceCache.PREVIEW, voices, voiceVolume,
-                    number(interval, saved.voiceIntervalSec, 1, 600));
-            test.setText("DETENER");
-        });
-
-        findViewById(R.id.guardar).setOnClickListener(v -> {
-            stopPreview();
-            AppSettings s = AlarmStore.settings();
-            s.durationMin = number(duration, saved.durationMin, 1, 180);
-            s.voiceIntervalSec = number(interval, saved.voiceIntervalSec, 1, 600);
-            s.snoozeMin = number(snooze, saved.snoozeMin, 1, 120);
-            s.quickMinutes = quick;
-            s.music = music;
-            s.voices = new ArrayList<>(voices);
-            s.musicVolume = musicVolume;
-            s.voiceVolume = voiceVolume;
-            AlarmStore.saveSettings(s);
-            VoiceCache.prepareAll(this);
-            finish();
+                    interval.getValue());
+            test.setText("Detener");
         });
 
         Voices.changed.add(refreshTexts);
         Tracks.changed.add(refreshTexts);
         refreshTexts();
+    }
+
+    /** Guarda los cambios al salir o al abrir otra pantalla. */
+    @Override
+    protected void onPause() {
+        AppSettings s = AlarmStore.settings();
+        s.durationMin = duration.getValue();
+        s.voiceIntervalSec = interval.getValue();
+        s.snoozeMin = snooze.getValue();
+        s.quickMinutes = quick;
+        s.music = music;
+        boolean newVoices = !s.voices.equals(voices);
+        s.voices = new ArrayList<>(voices);
+        s.musicVolume = musicVolume;
+        s.voiceVolume = voiceVolume;
+        AlarmStore.saveSettings(s);
+        if (newVoices) VoiceCache.prepareAll(this);
+        super.onPause();
     }
 
     @Override
@@ -134,25 +147,10 @@ public class SettingsActivity extends BaseActivity {
         super.onDestroy();
     }
 
-    private EditText field(int id, int value) {
-        EditText e = findViewById(id);
-        e.setText(String.valueOf(value));
-        Ui.tintCursor(e, palette.accent);
-        return e;
-    }
-
-    private static int number(EditText e, int fallback, int min, int max) {
-        try {
-            return Math.max(min, Math.min(max, Integer.parseInt(e.getText().toString().trim())));
-        } catch (NumberFormatException ex) {
-            return fallback;
-        }
-    }
-
     private void stopPreview() {
         if (preview != null) preview.release();
         preview = null;
-        if (test != null) test.setText("PROBAR SONIDO");
+        if (test != null) test.setText("Probar sonido");
     }
 
     private void refreshTexts() {
@@ -161,41 +159,13 @@ public class SettingsActivity extends BaseActivity {
         voiceText.setText(Voices.labels(voices));
     }
 
-    private void pickMusic(View anchor) {
-        List<Dropdown.Item> items = new ArrayList<>();
-        items.add(Dropdown.Item.header("Canciones"));
-        for (Tracks.Track t : Tracks.SONGS) items.add(Dropdown.Item.option(t.id, t.title, null, Tracks.same(music, t.id)));
-        items.add(Dropdown.Item.header("Despertadores del móvil"));
-        for (Tracks.Track t : Tracks.phoneTones()) items.add(Dropdown.Item.option(t.id, t.title, null, Tracks.same(music, t.id)));
-        Dropdown.show(anchor, items, false, (item, all) -> {
-            music = item.key;
-            refreshTexts();
-        });
-    }
-
-    private void pickVoices(View anchor) {
-        List<Dropdown.Item> items = new ArrayList<>();
-        if (Voices.list().isEmpty()) {
-            items.add(Dropdown.Item.option("", "Voz del sistema", "No hay voces en español instaladas", true));
-        }
-        for (Voices.VoiceOption v : Voices.list()) {
-            items.add(Dropdown.Item.option(v.id, v.label, v.region, voices.contains(v.id)));
-        }
-        Dropdown.show(anchor, items, true, (item, all) -> {
-            if (item.key.isEmpty()) return;
-            if (!voices.remove(item.key)) voices.add(item.key);
-            item.checked = voices.contains(item.key);
-            refreshTexts();
-        });
-    }
-
     private void editQuick() {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_rapida, null, false);
         Dialog dialog = Dialogs.panel(this, view);
         WheelView hours = view.findViewById(R.id.horas);
         WheelView minutes = view.findViewById(R.id.minutos);
-        hours.setStyle(52, 36, 18);
-        minutes.setStyle(52, 36, 18);
+        hours.setStyle(56, 42, 22);
+        minutes.setStyle(56, 42, 22);
         hours.setRange(24, false);
         minutes.setRange(60, true);
         hours.setValue(quick / 60);

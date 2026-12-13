@@ -3,6 +3,7 @@ package com.valentin.despertador.ui;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.TypedValue;
@@ -10,6 +11,11 @@ import android.view.View;
 import android.view.Window;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.valentin.despertador.R;
+import com.valentin.despertador.alarm.Scheduler;
+import com.valentin.despertador.data.Alarm;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -18,7 +24,27 @@ import androidx.core.view.WindowInsetsCompat;
 
 /** Ayudas para dibujar fondos redondeados y ajustar la pantalla. */
 public final class Ui {
+    public static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
     private Ui() {
+    }
+
+    /** Iconos de la barra de estado y navegación oscuros (fondo claro) o claros (fondo oscuro). */
+    public static void darkIcons(Window window, boolean dark) {
+        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(dark);
+    }
+
+    /** Al guardar o encender una alarma dice cuánto falta, para ver enseguida si la hora está mal. */
+    public static void announce(Context c, Alarm a) {
+        Long at = Scheduler.nextTrigger(a);
+        if (at != null) Toast.makeText(c, "Suena en " + Format.until(at), Toast.LENGTH_SHORT).show();
+    }
+
+    /** Fila de "nombre … valor >" que abre algo. Devuelve el texto del valor. */
+    public static TextView row(View row, String label, View.OnClickListener click) {
+        ((TextView) row.findViewById(R.id.etiqueta)).setText(label);
+        row.setOnClickListener(click);
+        return row.findViewById(R.id.texto);
     }
 
     public static int dp(Context c, float value) {

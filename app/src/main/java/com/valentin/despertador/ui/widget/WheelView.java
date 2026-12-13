@@ -44,6 +44,7 @@ public class WheelView extends View {
     public WheelView(Context context, AttributeSet attrs) {
         super(context, attrs);
         paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(Ui.MEDIUM);
         scroller = new OverScroller(context);
         setStyle(55, 20, 18);
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {

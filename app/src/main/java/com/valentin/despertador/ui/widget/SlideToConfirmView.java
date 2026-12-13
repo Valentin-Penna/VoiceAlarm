@@ -25,7 +25,9 @@ public class SlideToConfirmView extends View {
     private final RectF rect = new RectF();
     private final Palette p = Palette.current();
     private final Drawable arrow;
-    private String text = "DESLIZA PARA APAGAR";
+    private String text = "Desliza para apagar";
+    private int trackColor = p.card;
+    private int knobColor = p.accent;
     private float offset;
     private float touchStart;
     private boolean dragging;
@@ -37,17 +39,25 @@ public class SlideToConfirmView extends View {
         arrow = ContextCompat.getDrawable(context, R.drawable.ic_arrow).mutate();
         arrow.setTint(p.onAccent());
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
-        paint.setLetterSpacing(0.16f);
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17, getResources().getDisplayMetrics()));
+        paint.setTypeface(Ui.MEDIUM);
     }
 
     public void setText(String text) {
-        this.text = text.toUpperCase();
+        this.text = text;
         invalidate();
     }
 
     public void setOnConfirm(Runnable onConfirm) {
         this.onConfirm = onConfirm;
+    }
+
+    /** Colores del carril y de la bola (cambian cuando se hace de día). */
+    public void setColors(int track, int knob, int icon) {
+        trackColor = track;
+        knobColor = knob;
+        arrow.setTint(icon);
+        invalidate();
     }
 
     private float knob() {
@@ -114,17 +124,7 @@ public class SlideToConfirmView extends View {
         // Carril
         rect.set(0, 0, getWidth(), h);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(p.card);
-        canvas.drawRoundRect(rect, r, r, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Ui.dp(getContext(), 1));
-        paint.setColor(p.border);
-        rect.inset(0.5f, 0.5f);
-        canvas.drawRoundRect(rect, r, r, paint);
-        // Rastro de color que deja la bola
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor((p.accent & 0x00FFFFFF) | 0x2E000000);
-        rect.set(0, 0, offset + knob() + 2 * pad(), h);
+        paint.setColor(trackColor);
         canvas.drawRoundRect(rect, r, r, paint);
         // Texto, que se desvanece al arrastrar
         float progress = Math.min(1f, offset / maxOffset());
@@ -136,7 +136,7 @@ public class SlideToConfirmView extends View {
         paint.setAlpha(255);
         // Bola con la flecha
         float cx = pad() + offset + knob() / 2;
-        paint.setColor(p.accent);
+        paint.setColor(knobColor);
         canvas.drawCircle(cx, h / 2, knob() / 2, paint);
         int s = Ui.dp(getContext(), 26);
         arrow.setBounds(Math.round(cx - s / 2f), Math.round(h / 2 - s / 2f), Math.round(cx + s / 2f), Math.round(h / 2 + s / 2f));
