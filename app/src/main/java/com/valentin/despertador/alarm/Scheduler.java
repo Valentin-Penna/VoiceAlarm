@@ -17,7 +17,15 @@ import java.time.ZonedDateTime;
 
 /** Calcula cuándo toca cada alarma y se lo dice a Android. */
 public final class Scheduler {
+    /** Si el móvil estaba apagado cuando tocaba volver a sonar, aún suena si no ha pasado más de esto. */
+    private static final long MISSED_SNOOZE_MS = 3_600_000L;
+
     private Scheduler() {
+    }
+
+    /** Tiene un retraso pendiente: aún no ha llegado la hora, o se pasó hace poco sin que sonara. */
+    public static boolean hasSnooze(Alarm a) {
+        return a.snoozeAt != null && a.snoozeAt > System.currentTimeMillis() - MISSED_SNOOZE_MS;
     }
 
     /** Próxima vez que toca según la hora y los días (sin alarma rápida ni retraso). */
@@ -38,7 +46,8 @@ public final class Scheduler {
     public static Long nextTrigger(Alarm a) {
         long now = System.currentTimeMillis();
         if (!a.enabled) return null;
-        if (a.snoozeAt != null && a.snoozeAt > now) return a.snoozeAt;
+        // Si la hora del retraso ya pasó, Android la hace sonar en el momento
+        if (hasSnooze(a)) return a.snoozeAt;
         if (a.quickAt != null && a.quickAt > now) return a.quickAt;
         Long skip = a.skipUntil != null && a.skipUntil >= now ? a.skipUntil : null;
         return nextNormal(a, skip != null ? skip + 1000 : now);

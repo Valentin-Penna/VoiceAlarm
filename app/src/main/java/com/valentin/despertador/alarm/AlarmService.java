@@ -95,6 +95,9 @@ public class AlarmService extends Service implements SensorEventListener {
             goForeground(a);
             if (a == null) {
                 if (alarm == null) stopService();
+            } else if (alarm != null && alarm.id == a.id) {
+                // Ya está sonando: un aviso repetido no la reinicia
+                goForeground(alarm);
             } else {
                 if (alarm != null) stopRinging(false);
                 start(a);
@@ -116,7 +119,7 @@ public class AlarmService extends Service implements SensorEventListener {
         AppSettings settings = AlarmStore.settings();
 
         // ¿Es la misma alarma que vuelve después de retrasarla, o un despertar nuevo?
-        boolean afterSnooze = stored.ringUntil != null && stored.snoozeAt != null && stored.snoozeAt <= now + 60_000;
+        boolean afterSnooze = stored.ringUntil != null && Scheduler.hasSnooze(stored) && stored.snoozeAt <= now + 60_000;
         Alarm a = stored.copy();
         a.snoozeAt = null;
         if (a.quickAt != null && a.quickAt <= now + 60_000) a.quickAt = null;

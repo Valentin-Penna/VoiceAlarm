@@ -279,7 +279,7 @@ public class MainActivity extends BaseActivity {
     /** La alarma con los cambios del panel. Si cambia la hora o se apaga, se quita lo pendiente. */
     private static Alarm pending(Alarm alarm, int[] time, boolean enabled) {
         boolean changed = time[0] != alarm.hour || time[1] != alarm.minute;
-        Alarm a = changed || !enabled ? alarm.withoutOverrides() : alarm.copy();
+        Alarm a = changed || !enabled ? alarm.withoutOverrides() : alarm.withOverridesOf(AlarmStore.get(alarm.id));
         a.hour = time[0];
         a.minute = time[1];
         a.enabled = enabled;

@@ -57,6 +57,23 @@ public class Alarm {
         return a;
     }
 
+    /**
+     * Pone el retraso y la alarma rápida que tiene ahora la guardada. Sirve al guardar desde una pantalla
+     * abierta antes de que sonara, para no perder el retraso. Si cambia la hora o los días, se quitan.
+     */
+    public Alarm withOverridesOf(Alarm saved) {
+        if (saved == null || hour != saved.hour || minute != saved.minute || !days.equals(saved.days)) {
+            return withoutOverrides();
+        }
+        Alarm a = copy();
+        a.quickAt = saved.quickAt;
+        a.skipUntil = saved.skipUntil;
+        a.snoozeAt = saved.snoozeAt;
+        a.snoozeCount = saved.snoozeCount;
+        a.ringUntil = saved.ringUntil;
+        return a;
+    }
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject()
                 .put("id", id)

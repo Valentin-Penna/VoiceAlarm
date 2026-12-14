@@ -171,7 +171,7 @@ public class EditActivity extends BaseActivity {
         voiceText = Ui.row(findViewById(R.id.voz), "Voz", v -> pickVoices.launch(VoiceActivity.intent(this, voices, true, build().spoken())));
 
         findViewById(R.id.guardar).setOnClickListener(v -> {
-            Alarm a = build();
+            Alarm a = build().withOverridesOf(AlarmStore.get(initial.id));
             Scheduler.saveAndSchedule(this, a);
             Ui.announce(this, a);
             finish();
